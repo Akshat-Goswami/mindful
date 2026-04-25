@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}AI Chat{% endblock %}
+
+{% block content %}
+<div class="chat-layout">
+  <!-- ── Chat header ──────────────────────────────────────────────────────── -->
+  <div class="chat-header">
+    <div class="chat-avatar">🌿</div>
+    <div class="chat-header-info">
+      <span class="chat-name">Mindful AI</span>
+      <span class="chat-status"><span class="status-dot"></span> Here for you</span>
+    </div>
+    {% if current_mood %}
+    <div class="chat-mood-badge">
+      Feeling: {{ current_mood }}
+    </div>
+    {% endif %}
+    <button class="btn-outline btn-sm" onclick="newChat()">+ New Chat</button>
+  </div>
+
+  <!-- ── Messages area ────────────────────────────────────────────────────── -->
+  <div class="chat-messages" id="chat-messages">
+    <!-- Greeting if no history -->
+    {% if not history %}
+    <div class="chat-bubble ai-bubble intro-bubble">
+      <div class="bubble-avatar">🌿</div>
+      <div class="bubble-body">
+        {% if current_mood %}
+          Hi {{ current_user.name.split()[0] }} 💙 I see you're feeling <strong>{{ current_mood }}</strong> today.
+          I'm here with you. Would you like to tell me a bit about what's going on?
+        {% else %}
+          Hi {{ current_user.name.split()[0] }} 💙 I'm Mindful, your gentle companion.
+          How are you feeling today? You can share anything — I'm listening.
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+      {% for msg in history %}
+      <div class="chat-bubble {% if msg.role == 'user' %}user-bubble{% else %}ai-bubble{% endif %}">
+        {% if msg.role == 'assistant' %}<div class="bubble-avatar">🌿</div>{% endif %}
+        <div class="bubble-body">{{ msg.content }}</div>
+        {% if msg.role == 'user' %}<div class="bubble-time">{{ msg.created_at }}</div>{% endif %}
+      </div>
+      {% endfor %}
+    {% endif %}
+
+    <!-- Typing indicator (hidden by default) -->
+    <div class="chat-bubble ai-bubble typing-bubble hidden" id="typing-indicator">
+      <div class="bubble-avatar">🌿</div>
+      <div class="bubble-body">
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+        <span class="typing-dot"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Input area ───────────────────────────────────────────────────────── -->
+  <div class="chat-input-area">
+    <textarea id="chat-input" class="chat-textarea"
+              placeholder="Share what's on your mind..."
+              rows="1"
+              onkeydown="handleKey(event)"
+              oninput="autoResize(this)"></textarea>
+    <button class="chat-send-btn" id="send-btn" onclick="sendMessage()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <p class="chat-disclaimer">Mindful AI is not a substitute for professional mental health care.</p>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const messagesEl = document.getElementById('chat-messages');
+const inputEl    = document.getElementById('chat-input');
+const typingEl   = document.getElementById('typing-indicator');
+
+// Auto-scroll to bottom
+function scrollBottom() {
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+scrollBottom();
+
+// Auto-resize textarea
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+// Enter to send (Shift+Enter = newline)
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function appendBubble(role, content, time) {
+  const div = document.createElement('div');
+  div.className = `chat-bubble ${role === 'user' ? 'user-bubble' : 'ai-bubble'} fade-in`;
+
+  if (role === 'assistant') {
+    div.innerHTML = `<div class="bubble-avatar">🌿</div><div class="bubble-body">${escapeHtml(content)}</div>`;
+  } else {
+    div.innerHTML = `<div class="bubble-body">${escapeHtml(content)}</div><div class="bubble-time">${time || ''}</div>`;
+  }
+  // Insert before typing indicator
+  messagesEl.insertBefore(div, typingEl);
+  scrollBottom();
+}
+
+function escapeHtml(text) {
+  return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+             .replace(/\n/g,'<br>');
+}
+
+async function sendMessage() {
+  const text = inputEl.value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+  inputEl.disabled = true;
+  inputEl.value = '';
+  inputEl.style.height = 'auto';
+
+  // Show user bubble
+  appendBubble('user', text, new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}));
+
+  // Show typing indicator
+  typingEl.classList.remove('hidden');
+  scrollBottom();
+
+  try {
+    const res  = await fetch('/chat/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: text })
+    });
+    const data = await res.json();
+
+    typingEl.classList.add('hidden');
+
+    if (data.error) {
+      appendBubble('assistant', 'Hmm, something went wrong. Could you try again? 💙');
+    } else {
+      appendBubble('assistant', data.reply, data.time);
+    }
+  } catch (e) {
+    typingEl.classList.add('hidden');
+    appendBubble('assistant', "I'm having trouble connecting right now. Please try again in a moment 💙");
+  } finally {
+    btn.disabled = false;
+    inputEl.disabled = false;
+    inputEl.focus();
+  }
+}
+
+async function newChat() {
+  if (!confirm('Start a new conversation? This will clear the current chat.')) return;
+  await fetch('/chat/new', { method: 'POST' });
+  window.location.href = '/chat';
+}
+</script>
+{% endblock %}

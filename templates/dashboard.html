@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Good morning, {{ current_user.name.split()[0] }} ✨</h1>
+    <p class="page-sub">Here's how you've been doing lately.</p>
+  </div>
+  <a href="{{ url_for('mood.checkin') }}" class="btn-primary">+ Check In</a>
+</div>
+
+<!-- ── Stats Row ──────────────────────────────────────────────────────────── -->
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-icon">📊</div>
+    <div class="stat-body">
+      <span class="stat-value">{{ avg_score }}<span class="stat-unit">/9</span></span>
+      <span class="stat-label">Avg Mood Score</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">📝</div>
+    <div class="stat-body">
+      <span class="stat-value">{{ total_entries }}</span>
+      <span class="stat-label">Total Check-ins</span>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-icon">🌿</div>
+    <div class="stat-body">
+      <span class="stat-value">{{ current_user.role }}</span>
+      <span class="stat-label">Your Role</span>
+    </div>
+  </div>
+</div>
+
+<!-- ── Charts ─────────────────────────────────────────────────────────────── -->
+<div class="charts-grid">
+  <div class="chart-card chart-wide">
+    <h3 class="card-title">Mood Trend (Last 14 Days)</h3>
+    <div class="chart-container">
+      <canvas id="trendChart"></canvas>
+    </div>
+  </div>
+  <div class="chart-card">
+    <h3 class="card-title">Mood Distribution</h3>
+    <div class="chart-container chart-sm">
+      <canvas id="distChart"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ── Recent Entries ─────────────────────────────────────────────────────── -->
+<div class="section-header">
+  <h3 class="card-title">Recent Check-ins</h3>
+  <a href="{{ url_for('main.history') }}" class="link-subtle">View all →</a>
+</div>
+
+{% if recent_entries %}
+<div class="entries-list">
+  {% for entry in recent_entries %}
+  <div class="entry-row">
+    <span class="entry-emoji">{{ entry.mood_emoji }}</span>
+    <div class="entry-body">
+      <span class="entry-mood">{{ entry.mood }}</span>
+      <span class="entry-date">{{ entry.formatted_date }}</span>
+    </div>
+    <span class="stress-badge stress-{{ entry.stress_level | lower | replace(' ', '-') }}">{{ entry.stress_level }}</span>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <span class="empty-icon">🌱</span>
+  <p>No check-ins yet. <a href="{{ url_for('mood.checkin') }}">Start your first one!</a></p>
+</div>
+{% endif %}
+
+<!-- ── Quick Actions ──────────────────────────────────────────────────────── -->
+<div class="quick-actions">
+  <a href="{{ url_for('chat.chat_page') }}"  class="quick-card">
+    <span class="quick-icon">💬</span>
+    <span class="quick-label">Talk to Mindful AI</span>
+  </a>
+  <a href="{{ url_for('main.breathing') }}"  class="quick-card">
+    <span class="quick-icon">🫧</span>
+    <span class="quick-label">Guided Breathing</span>
+  </a>
+  <a href="{{ url_for('main.history') }}"    class="quick-card">
+    <span class="quick-icon">📖</span>
+    <span class="quick-label">View History</span>
+  </a>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const trendData = {{ trend_data | safe }};
+const distData  = {{ mood_counts | safe }};
+
+// ── Trend Line Chart ────────────────────────────────────────────────────────
+if (trendData.labels.length > 0) {
+  new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: trendData.labels,
+      datasets: [{
+        label: 'Mood Score',
+        data: trendData.scores,
+        borderColor: '#2D9C7E',
+        backgroundColor: 'rgba(45,156,126,0.08)',
+        tension: 0.4,
+        fill: true,
+        pointBackgroundColor: '#2D9C7E',
+        pointRadius: 5,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 9, grid: { color: 'rgba(0,0,0,0.04)' },
+             ticks: { font: { family: 'DM Sans' } } },
+        x: { grid: { display: false },
+             ticks: { font: { family: 'DM Sans' } } }
+      }
+    }
+  });
+} else {
+  document.getElementById('trendChart').parentElement.innerHTML =
+    '<p class="chart-empty">Check in a few times to see your trend 🌱</p>';
+}
+
+// ── Doughnut Distribution Chart ─────────────────────────────────────────────
+const labels = Object.keys(distData);
+if (labels.length > 0) {
+  const palette = ['#2D9C7E','#48C9B0','#76D7C4','#F9A825','#F06292','#E57373','#BA68C8','#4FC3F7','#AED581'];
+  new Chart(document.getElementById('distChart'), {
+    type: 'doughnut',
+    data: {
+      labels,
+      datasets: [{ data: Object.values(distData), backgroundColor: palette, borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { family: 'DM Sans' }, padding: 12 } } },
+      cutout: '65%'
+    }
+  });
+} else {
+  document.getElementById('distChart').parentElement.innerHTML =
+    '<p class="chart-empty">No data yet 🌱</p>';
+}
+
+// Time of day greeting
+const hour = new Date().getHours();
+</script>
+{% endblock %}

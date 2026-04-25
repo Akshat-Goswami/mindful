@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Login{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+  <div class="auth-left">
+    <div class="auth-brand">
+      <span class="logo-leaf-big">🌿</span>
+      <h1 class="brand-name">Mindful</h1>
+      <p class="brand-tagline">Your gentle space to breathe, reflect, and grow.</p>
+    </div>
+    <div class="auth-illustration">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+  </div>
+
+  <div class="auth-right">
+    <div class="auth-card">
+      <h2 class="auth-title">Welcome back 👋</h2>
+      <p class="auth-sub">Sign in to continue your journey.</p>
+
+      <form method="POST" action="{{ url_for('auth.login') }}" class="auth-form" novalidate>
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com"
+                 value="{{ form_data.get('email', '') }}" required autocomplete="email" />
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-wrapper">
+            <input type="password" id="password" name="password" placeholder="••••••••"
+                   required autocomplete="current-password" />
+            <button type="button" class="toggle-pass" onclick="togglePassword('password')" tabindex="-1">👁</button>
+          </div>
+        </div>
+
+        <label class="checkbox-label">
+          <input type="checkbox" name="remember" />
+          <span>Remember me</span>
+        </label>
+
+        <button type="submit" class="btn-primary btn-full">Sign In</button>
+      </form>
+
+      <p class="auth-switch">Don't have an account? <a href="{{ url_for('auth.signup') }}">Create one</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function togglePassword(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+</script>
+{% endblock %}

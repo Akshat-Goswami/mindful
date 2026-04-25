@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Sign Up{% endblock %}
+
+{% block public_content %}
+<div class="auth-wrapper">
+  <div class="auth-left">
+    <div class="auth-brand">
+      <span class="logo-leaf-big">🌿</span>
+      <h1 class="brand-name">Mindful</h1>
+      <p class="brand-tagline">Begin your journey toward a healthier mind.</p>
+    </div>
+    <div class="auth-illustration">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+    </div>
+  </div>
+
+  <div class="auth-right">
+    <div class="auth-card">
+      <h2 class="auth-title">Create your space 🌱</h2>
+      <p class="auth-sub">It's free. It's private. It's yours.</p>
+
+      <form method="POST" action="{{ url_for('auth.signup') }}" class="auth-form" novalidate>
+
+        <div class="form-group">
+          <label for="name">Full Name</label>
+          <input type="text" id="name" name="name" placeholder="Your name"
+                 value="{{ form_data.get('name', '') }}" required />
+        </div>
+
+        <div class="form-group">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" placeholder="you@example.com"
+                 value="{{ form_data.get('email', '') }}" required />
+        </div>
+
+        <div class="form-group">
+          <label for="role">I am a...</label>
+          <select id="role" name="role">
+            {% for r in roles %}
+              <option value="{{ r }}" {% if form_data.get('role') == r %}selected{% endif %}>{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-wrapper">
+            <input type="password" id="password" name="password" placeholder="Min. 6 characters" required />
+            <button type="button" class="toggle-pass" onclick="togglePassword('password')" tabindex="-1">👁</button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="confirm_password">Confirm Password</label>
+          <input type="password" id="confirm_password" name="confirm_password" placeholder="Repeat password" required />
+        </div>
+
+        <button type="submit" class="btn-primary btn-full">Create Account</button>
+      </form>
+
+      <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function togglePassword(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+</script>
+{% endblock %}

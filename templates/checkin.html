@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Daily Check-in{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1 class="page-title">How are you feeling? 🌤️</h1>
+    <p class="page-sub">Take a moment. There's no right or wrong answer.</p>
+  </div>
+</div>
+
+<div class="checkin-container">
+  <!-- ── Step 1: Mood Selection ──────────────────────────────────────────── -->
+  <div class="checkin-step" id="step-mood">
+    <h2 class="step-title">Pick your mood</h2>
+    <div class="mood-grid">
+      {% set mood_emojis = {
+        'Sad':'😢','Anxious':'😰','Angry':'😠','Tired':'😴','Confused':'😕',
+        'Okay':'😐','Peaceful':'😌','Happy':'😊','Excited':'🤩'
+      } %}
+      {% for mood in moods %}
+      <button class="mood-btn" data-mood="{{ mood }}" onclick="selectMood('{{ mood }}')">
+        <span class="mood-emoji">{{ mood_emojis[mood] }}</span>
+        <span class="mood-name">{{ mood }}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- ── Step 2: Journal ─────────────────────────────────────────────────── -->
+  <div class="checkin-step hidden" id="step-journal">
+    <div class="selected-mood-display" id="selected-display"></div>
+    <h2 class="step-title">Want to share more? <span class="optional">(optional)</span></h2>
+    <textarea id="journal" class="journal-textarea"
+              placeholder="What's been on your mind? Write freely — this is your safe space..."
+              rows="5"></textarea>
+    <div class="step-actions">
+      <button class="btn-outline" onclick="goBack()">← Change mood</button>
+      <button class="btn-primary" onclick="submitCheckin()" id="submit-btn">
+        <span id="submit-text">Submit & Chat with AI ✨</span>
+        <span id="submit-loader" class="hidden">Analyzing... 🧠</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Step 3: Analysis Result ───────────────────────────────────────────── -->
+  <div class="checkin-step hidden" id="step-result">
+    <div class="result-card">
+      <div class="result-header">
+        <span id="result-emoji" class="result-big-emoji"></span>
+        <h2 id="result-mood-name" class="result-mood"></h2>
+      </div>
+      <div class="result-pills">
+        <div class="result-pill">
+          <span class="pill-label">Detected</span>
+          <span id="result-emotions" class="pill-value"></span>
+        </div>
+        <div class="result-pill">
+          <span class="pill-label">Stress Level</span>
+          <span id="result-stress" class="pill-value"></span>
+        </div>
+      </div>
+      <div class="result-suggestion">
+        <span class="suggestion-icon">💡</span>
+        <p id="result-suggestion-text"></p>
+      </div>
+      <a id="chat-link" href="#" class="btn-primary btn-full">Talk to Mindful AI 💬</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const moodEmojis = {
+  'Sad':'😢','Anxious':'😰','Angry':'😠','Tired':'😴','Confused':'😕',
+  'Okay':'😐','Peaceful':'😌','Happy':'😊','Excited':'🤩'
+};
+let selectedMood = null;
+let entryId = null;
+
+function selectMood(mood) {
+  selectedMood = mood;
+  // Highlight selected button
+  document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+
+  // Show journal step
+  setTimeout(() => {
+    document.getElementById('step-mood').classList.add('hidden');
+    document.getElementById('step-journal').classList.remove('hidden');
+    document.getElementById('selected-display').innerHTML =
+      `<span class="sdisplay-emoji">${moodEmojis[mood]}</span><span class="sdisplay-name">${mood}</span>`;
+  }, 150);
+}
+
+function goBack() {
+  document.getElementById('step-journal').classList.add('hidden');
+  document.getElementById('step-mood').classList.remove('hidden');
+}
+
+async function submitCheckin() {
+  if (!selectedMood) return;
+
+  const btn     = document.getElementById('submit-btn');
+  const journal = document.getElementById('journal').value.trim();
+  btn.disabled  = true;
+  document.getElementById('submit-text').classList.add('hidden');
+  document.getElementById('submit-loader').classList.remove('hidden');
+
+  try {
+    const res = await fetch('/checkin/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mood: selectedMood, journal })
+    });
+    const data = await res.json();
+
+    if (data.error) { alert(data.error); return; }
+
+    entryId = data.entry_id;
+
+    // Fill result card
+    document.getElementById('result-emoji').textContent      = moodEmojis[selectedMood];
+    document.getElementById('result-mood-name').textContent  = selectedMood;
+    document.getElementById('result-emotions').textContent   = data.detected_emotions;
+    document.getElementById('result-stress').textContent     = data.stress_level;
+    document.getElementById('result-suggestion-text').textContent = data.suggestion;
+    document.getElementById('chat-link').href =
+      `/chat?mood=${encodeURIComponent(selectedMood)}&entry_id=${entryId}`;
+
+    // Show result
+    document.getElementById('step-journal').classList.add('hidden');
+    document.getElementById('step-result').classList.remove('hidden');
+
+  } catch(e) {
+    alert('Something went wrong. Please try again.');
+  } finally {
+    btn.disabled = false;
+    document.getElementById('submit-text').classList.remove('hidden');
+    document.getElementById('submit-loader').classList.add('hidden');
+  }
+}
+</script>
+{% endblock %}

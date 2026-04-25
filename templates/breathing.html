@@ -1,0 +1,187 @@
+{% extends "base.html" %}
+{% block title %}Breathe{% endblock %}
+
+{% block content %}
+<div class="page-header center-header">
+  <div>
+    <h1 class="page-title">Guided Breathing 🫧</h1>
+    <p class="page-sub">Slow down. You are safe. Just breathe.</p>
+  </div>
+</div>
+
+<div class="breathing-container">
+  <!-- ── Technique Selector ───────────────────────────────────────────────── -->
+  <div class="technique-tabs">
+    <button class="tech-tab active" onclick="setTechnique('478')" data-t="478">4-7-8</button>
+    <button class="tech-tab" onclick="setTechnique('box')"  data-t="box">Box</button>
+    <button class="tech-tab" onclick="setTechnique('calm')" data-t="calm">Deep Calm</button>
+  </div>
+
+  <p class="technique-desc" id="tech-desc">Inhale 4s · Hold 7s · Exhale 8s — Great for anxiety</p>
+
+  <!-- ── Orb Animation ────────────────────────────────────────────────────── -->
+  <div class="breath-orb-wrapper">
+    <div class="breath-orb" id="breath-orb">
+      <div class="orb-inner">
+        <span class="breath-label" id="breath-label">Press Start</span>
+        <span class="breath-count" id="breath-count"></span>
+      </div>
+    </div>
+    <div class="orb-ring ring-1"></div>
+    <div class="orb-ring ring-2"></div>
+  </div>
+
+  <!-- ── Timer & Controls ─────────────────────────────────────────────────── -->
+  <div class="breath-duration">
+    <label>Session length:</label>
+    <div class="duration-btns">
+      {% for m in [1,2,3,5] %}
+      <button class="dur-btn {% if m == 2 %}active{% endif %}"
+              onclick="setDuration({{ m }})" data-min="{{ m }}">{{ m }}m</button>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="breath-controls">
+    <button class="btn-primary breath-start-btn" id="start-btn" onclick="toggleBreathing()">
+      Start Session
+    </button>
+    <div class="session-timer" id="session-timer"></div>
+  </div>
+
+  <!-- ── Cycle counter ────────────────────────────────────────────────────── -->
+  <div class="cycle-info" id="cycle-info"></div>
+
+  <!-- ── Meditation Cards ─────────────────────────────────────────────────── -->
+  <div class="meditation-section">
+    <h3 class="section-title">Grounding Techniques</h3>
+    <div class="med-cards">
+      <div class="med-card">
+        <span class="med-icon">👁️</span>
+        <h4>5-4-3-2-1</h4>
+        <p>Name 5 things you see, 4 you feel, 3 you hear, 2 you smell, 1 you taste.</p>
+      </div>
+      <div class="med-card">
+        <span class="med-icon">✋</span>
+        <h4>Body Scan</h4>
+        <p>Close your eyes. Slowly notice each part of your body from feet to head.</p>
+      </div>
+      <div class="med-card">
+        <span class="med-icon">❄️</span>
+        <h4>Cool Down</h4>
+        <p>Splash cold water on your face or hold something cool. Grounds you fast.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Techniques ──────────────────────────────────────────────────────────────
+const TECHNIQUES = {
+  '478': { phases: ['Inhale','Hold','Exhale'], times: [4,7,8],
+           desc: 'Inhale 4s · Hold 7s · Exhale 8s — Great for anxiety' },
+  'box':  { phases: ['Inhale','Hold','Exhale','Hold'], times: [4,4,4,4],
+           desc: 'Inhale 4s · Hold 4s · Exhale 4s · Hold 4s — Perfect for focus' },
+  'calm': { phases: ['Inhale','Exhale'], times: [5,6],
+           desc: 'Inhale 5s · Exhale 6s — Gentle daily relaxation' },
+};
+
+let current    = '478';
+let durationMs = 2 * 60 * 1000;
+let running    = false;
+let phaseTimer, sessionTimer, startTime;
+let cycleCount = 0;
+
+const orbEl     = document.getElementById('breath-orb');
+const labelEl   = document.getElementById('breath-label');
+const countEl   = document.getElementById('breath-count');
+const startBtn  = document.getElementById('start-btn');
+const timerEl   = document.getElementById('session-timer');
+const cycleEl   = document.getElementById('cycle-info');
+
+function setTechnique(t) {
+  current = t;
+  document.querySelectorAll('.tech-tab').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-t="${t}"]`).classList.add('active');
+  document.getElementById('tech-desc').textContent = TECHNIQUES[t].desc;
+  if (running) stopBreathing();
+}
+
+function setDuration(mins) {
+  durationMs = mins * 60 * 1000;
+  document.querySelectorAll('.dur-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector(`[data-min="${mins}"]`).classList.add('active');
+}
+
+function toggleBreathing() {
+  running ? stopBreathing() : startBreathing();
+}
+
+function startBreathing() {
+  running    = true;
+  cycleCount = 0;
+  startTime  = Date.now();
+  startBtn.textContent = 'Stop';
+  startBtn.classList.add('btn-stop');
+  runPhase(0);
+  sessionTimer = setInterval(updateTimer, 500);
+}
+
+function stopBreathing() {
+  running = false;
+  clearTimeout(phaseTimer);
+  clearInterval(sessionTimer);
+  startBtn.textContent = 'Start Session';
+  startBtn.classList.remove('btn-stop');
+  orbEl.className = 'breath-orb';
+  labelEl.textContent = 'Press Start';
+  countEl.textContent = '';
+  timerEl.textContent = '';
+  cycleEl.textContent = '';
+}
+
+function runPhase(idx) {
+  if (!running) return;
+  const tech    = TECHNIQUES[current];
+  const phase   = tech.phases[idx];
+  const secs    = tech.times[idx];
+  let remaining = secs;
+
+  // Orb state
+  orbEl.className = 'breath-orb phase-' + phase.toLowerCase().replace(' ', '-');
+  labelEl.textContent = phase;
+  countEl.textContent = remaining;
+
+  if (idx === 0 && tech.phases.length > 0) cycleCount++;
+  cycleEl.textContent = cycleCount > 0 ? `Cycle ${cycleCount}` : '';
+
+  const tick = () => {
+    remaining--;
+    countEl.textContent = remaining > 0 ? remaining : '';
+    if (remaining > 0) {
+      phaseTimer = setTimeout(tick, 1000);
+    } else {
+      // Check session time
+      if (Date.now() - startTime >= durationMs) {
+        stopBreathing();
+        labelEl.textContent = '🌿 Done!';
+        return;
+      }
+      const next = (idx + 1) % tech.phases.length;
+      phaseTimer = setTimeout(() => runPhase(next), 300);
+    }
+  };
+  phaseTimer = setTimeout(tick, 1000);
+}
+
+function updateTimer() {
+  const elapsed = Date.now() - startTime;
+  const left    = Math.max(0, durationMs - elapsed);
+  const m = Math.floor(left / 60000);
+  const s = Math.floor((left % 60000) / 1000);
+  timerEl.textContent = `${m}:${s.toString().padStart(2,'0')} remaining`;
+}
+</script>
+{% endblock %}
